@@ -27,6 +27,7 @@ The scan endpoint accepts UTF-8 Markdown (`text/markdown`, `text/plain`, or `app
 | Route | Response |
 | --- | --- |
 | `POST /api/scan` | JSON with `engine`, `findings`, `limited`, and `snykForecast` |
+| `POST /api/validate` | JSON with a `skillland` validation report |
 | `POST /api/refs` | The repository, default revision, and branch suggestions for the input |
 
 For a folder scan, POST JSON such as `{"files":[{"path":"SKILL.md","content":"# Example"},{"path":"scripts/setup.sh","content":"# Setup"}]}` to `/api/scan`. Paths must be unique and relative to the skill directory. Package findings include a `path` and file-relative offsets. A missing-manifest finding has no file or source span. Folder uploads scan UTF-8 text and report skipped files. Archive and binary contents are outside the scan's scope.
@@ -58,6 +59,12 @@ CheckSkill has independent rules linked to all ten skill indicators in [Snyk’s
 | Hidden Unicode (W021, legacy) | Invisible format or control characters |
 
 The checks analyze text. GitHub import fetches public files from the selected skill folder. Scanner references describe related Snyk indicators. CheckSkill uses its own evidence to forecast issues from the given source.
+
+## Skillland validation
+
+CheckSkill runs the open-source [Skillland validator](https://github.com/skillland-io/skill-validator) in its Cloudflare Worker. The website shows the grade, score, and suggested fixes with each scan. CheckSkill evaluates the supplied text without sending it to Skillland.
+
+Send the same Markdown, folder JSON, or public GitHub reference accepted by `/api/scan` to `/api/validate`. Folder JSON can also include `folderName` to check whether it matches the name in the manifest. A folder with no root `SKILL.md` returns `"skillland": null`. The report includes skipped folder checks and checks blocked by invalid or missing frontmatter. Review the Snyk forecast and source evidence separately when evaluating security.
 
 ## Privacy and limits
 

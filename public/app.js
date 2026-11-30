@@ -51,6 +51,7 @@ let revision = 0;
 let importRevision = 0;
 let scanTimer;
 let scanRequest;
+let skilllandRequest;
 let githubRequest;
 let githubReady = false;
 let githubDefaultRef;
@@ -62,6 +63,7 @@ let localMode = false;
 let routeLoading = false;
 let routeLoadError = '';
 let packageFiles;
+let packageFolderName;
 let activePath;
 
 const assessments = {
@@ -246,6 +248,58 @@ function panelStatus(panel, label, tone = 'neutral') {
   badge.dataset.tone = tone;
 }
 
+function renderSkillland(panel, report) {
+  const body = panel.querySelector('.sp-scanner-body');
+  body.replaceChildren();
+  if (report === null) {
+    panelStatus(panel, 'Missing SKILL.md');
+    body.append(element('p', 'sp-audit-note', 'Skillland needs a SKILL.md at the root of the folder.'));
+    return;
+  }
+
+  panelStatus(panel, `${report.grade} · ${report.score}/100`);
+  body.append(element('p', 'sp-audit-note', 'Grade for the supplied text under Skillland’s rules.'));
+  if (report.skipped.length) body.append(element('p', 'sp-audit-note', 'Some checks require the skill folder.'));
+  if (report.blocked.length) body.append(element('p', 'sp-audit-note', 'Some checks require valid YAML frontmatter.'));
+  if (!report.findings.length) {
+    body.append(element('p', 'sp-empty', 'No Skillland findings in the checks that ran.'));
+    return;
+  }
+
+  const list = element('ul', 'sp-audit-issues');
+  for (const finding of report.findings) {
+    const item = element('li', 'sp-audit-issue');
+    const meta = element('div', 'sp-audit-meta sp-skillland-meta');
+    const rule = element('a', '', finding.ruleId);
+    rule.href = 'https://skillland.io/validate/rules/' + encodeURIComponent(finding.ruleId);
+    rule.target = '_blank';
+    rule.rel = 'noopener noreferrer';
+    const severity = element('span', 'sp-scan-status', finding.severity === 'info' ? 'suggestion' : finding.severity);
+    severity.dataset.tone = { error: 'high', warning: 'caution' }[finding.severity] ?? 'neutral';
+    meta.append(rule, severity);
+    if (finding.line) meta.append(element('span', '', `SKILL.md · line ${finding.line}`));
+    item.append(meta, element('p', '', finding.message), element('p', '', finding.fix));
+    list.append(item);
+  }
+  body.append(list);
+}
+
+async function checkWithSkillland(panel, input) {
+  panelStatus(panel, 'Checking…');
+  panel.querySelector('.sp-scanner-body').replaceChildren();
+  const controller = new AbortController();
+  skilllandRequest = controller;
+  try {
+    const { skillland } = await api('validate', input, controller);
+    if (!controller.signal.aborted) renderSkillland(panel, skillland);
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    panelStatus(panel, error.name === 'TimeoutError' ? 'Validation timed out' : 'Validation failed');
+    panel.querySelector('.sp-scanner-body').append(
+      element('p', 'sp-audit-note', error.name === 'Error' ? error.message : 'Could not validate this skill.'));
+  }
+}
+
 function appendEvidence(body, label, entries) {
   if (!entries.length) return;
   body.append(element('h3', 'sp-audit-evidence', label), ...entries);
@@ -369,6 +423,10 @@ function queueScan(inputType) {
   const current = ++revision;
   clearTimeout(scanTimer);
   scanRequest?.abort();
+  skilllandRequest?.abort();
+  const skilllandPanel = $('sp-local-skillland');
+  panelStatus(skilllandPanel, 'Awaiting input');
+  skilllandPanel.querySelector('.sp-scanner-body').replaceChildren();
   findings = [];
   selected = -1;
   const source = editor.value;
@@ -388,6 +446,7 @@ function queueScan(inputType) {
   }
   showFindings({ status: 'Checking your skill…' });
   scanTimer = setTimeout(async () => {
+    checkWithSkillland(skilllandPanel, entries ? { files: entries, folderName: packageFolderName } : source);
     const controller = new AbortController();
     scanRequest = controller;
     try {
@@ -425,6 +484,7 @@ function showFile(path) {
 
 function replaceSource(source, inputType) {
   packageFiles = undefined;
+  packageFolderName = undefined;
   activePath = undefined;
   $('sp-editor-label').textContent = 'SKILL.md';
   $('sp-folder-files').hidden = true;
@@ -451,8 +511,9 @@ function detachPublicSkill() {
   }
 }
 
-function showPackage(files, note) {
+function showPackage(files, note, folderName) {
   packageFiles = files;
+  packageFolderName = folderName;
   activePath = undefined;
   findings = [];
   selected = -1;
@@ -581,7 +642,7 @@ folder.addEventListener('change', async () => {
     detachPublicSkill();
     const note = (skipped ? skipped + (skipped === 1 ? ' file skipped. ' : ' files skipped. ') : '') +
       'Scanned the uploaded text files.';
-    showPackage(files, note);
+    showPackage(files, note, uploads[0].webkitRelativePath.split('/')[0]);
     queueScan();
   } catch (error) {
     if (current === importRevision) message($('sp-file-status'), error.message || 'Could not read the folder.');
@@ -713,6 +774,7 @@ function showImportedSkill(data) {
   revision++;
   clearTimeout(scanTimer);
   scanRequest?.abort();
+  skilllandRequest?.abort();
   const { project, folder, ref, commit, skipped } = data.source;
   const skippedNote = skipped ? ` · ${skipped} skipped` : '';
   renderPublicReport(data.snykForecast, data.findings);
@@ -721,6 +783,11 @@ function showImportedSkill(data) {
   const slug = base.split('?')[0].split('/').at(-1);
   const title = data.source.gistFile ?? (folder.split('/').at(-1) || slug);
   const manifest = data.files.find(file => file.path === 'SKILL.md')?.content ?? '';
+  const skilllandPanel = $('sp-public-skillland');
+  skilllandPanel.open = false;
+  checkWithSkillland(skilllandPanel, data.source.gist ? manifest : {
+    files: data.files, folderName: folder.split('/').at(-1) || undefined,
+  });
   const frontmatter = manifest.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1] ?? '';
   const heading = manifest.match(/^#\s+([^\n]+)$/m)?.[1]?.trim();
   const description = frontmatter.match(/^description:\s*([^\r\n]+)$/m)?.[1]?.trim().replace(/^(['"])(.*)\1$/, '$2');

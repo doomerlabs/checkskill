@@ -239,6 +239,8 @@ html:not(.sp-route-start) #checkskill:has(#sp-intro:not([hidden]) #sp-public-for
 #checkskill .sp-audit-issue { background: var(--sp-editor-bg); border: 1px solid var(--sp-border); border-radius: .55rem; padding: .65rem .75rem; }
 #checkskill .sp-audit-meta { display: flex; align-items: center; gap: .6rem; }
 #checkskill .sp-audit-meta code { font-weight: 700; }
+#checkskill .sp-skillland-meta { flex-wrap: wrap; }
+#checkskill .sp-skillland-meta a { overflow-wrap: anywhere; }
 #checkskill .sp-audit-issue p { margin: .45rem 0 0; font-size: .9rem; overflow-wrap: anywhere; }
 #checkskill .sp-audit-note { color: var(--sp-soft); font-size: .85rem; margin: 0; padding: .6rem 1rem; overflow-wrap: anywhere; }
 #checkskill .sp-audit-evidence { margin: 0; padding: .65rem 1rem; border-top: 1px solid var(--sp-border); color: var(--sp-soft); font-size: .85rem; font-weight: 600; }

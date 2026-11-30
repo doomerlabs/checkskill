@@ -11,5 +11,8 @@
   },
   "devDependencies": {
     "wrangler": "4.165.0"
+  },
+  "dependencies": {
+    "@skillland/validator": "0.8.0"
   }
 }

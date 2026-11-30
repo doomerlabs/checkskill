@@ -47,7 +47,7 @@
         </div>
         <p id="sp-public-status" role="status"></p>
       </form>
-      <p class="sp-forecast-note">Our rules draw on published Snyk audits. Each forecast shows the source lines behind the findings.</p>
+      <p class="sp-forecast-note">See the source behind Snyk forecast findings and get a Skillland grade for your skill.</p>
       <p class="sp-free-note">Free to use. No account needed.</p>
     </section>
     <section id="sp-public-result" class="sp-public-result" hidden>
@@ -65,6 +65,10 @@
           <section id="sp-result-install" hidden><h2>Installation</h2><pre><code id="sp-install-command"></code></pre><button type="button" class="sp-tool" id="sp-copy-command">Copy command</button></section>
           <section id="sp-result-description-section" hidden><h2>Summary</h2><p id="sp-result-description"></p></section>
           <section><h2>Source</h2><p id="sp-result-files"></p><a id="sp-result-source" href="/">View source ↗</a> <a id="sp-published-listing" href="/" hidden>Published listing ↗</a></section>
+          <details class="sp-scanner" id="sp-public-skillland">
+            <summary><span>Skillland validation</span><span class="sp-scan-status" role="status"></span></summary>
+            <div class="sp-scanner-body"></div>
+          </details>
         </div>
       </div>
       <section id="sp-full-report" class="sp-full-report" hidden>
@@ -119,6 +123,10 @@
           </details>
           <details class="sp-scanner" id="sp-snyk" open>
             <summary><span>Snyk forecast</span><span class="sp-scan-status">Awaiting input</span></summary>
+            <div class="sp-scanner-body"></div>
+          </details>
+          <details class="sp-scanner" id="sp-local-skillland">
+            <summary><span>Skillland validation</span><span class="sp-scan-status" role="status">Awaiting input</span></summary>
             <div class="sp-scanner-body"></div>
           </details>
         </div>
