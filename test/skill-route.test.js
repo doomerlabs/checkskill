@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publicSkillInput, publicSkillPath, skillOverviewPath, snykPreviewPath } from '../public/skill-route.js';
+import { publicSkillInput, publicSkillPath, skilllandReportPath, skillOverviewPath, skillReportType, snykPreviewPath } from '../public/skill-route.js';
 
 test('public imports use a clean path for the repository default', () => {
   const base = { project: 'example/repo', folder: 'skills/demo' };
@@ -39,8 +39,27 @@ test('Snyk report routes reopen the original skill and preserve its ref', () => 
   const preview = snykPreviewPath(overview);
   assert.equal(preview, '/github/awesome-copilot/github-issues/security/snyk?ref=work%2Fbranch');
   assert.equal(skillOverviewPath(preview), overview);
+  assert.equal(skillReportType(preview), 'snyk');
   const url = new URL(preview, 'https://checkskill.ai');
   assert.deepEqual(publicSkillInput(url.pathname, url.search), {
     githubUrl: 'https://skills.sh/github/awesome-copilot/github-issues', ref: 'work/branch',
   });
+});
+
+test('Skillland report routes preserve the selected folder or Gist file and revision', () => {
+  const overviews = [
+    '/example/repo/demo?ref=work%2Fbranch&folder=plugins%2Fdemo',
+    '/-/gist/example/deadbeef?ref=abcdef&file=demo.md',
+  ];
+  for (const overview of overviews) {
+    const report = skilllandReportPath(overview);
+    assert.equal(report, overview.replace('?', '/validation/skillland?'));
+    assert.equal(skillOverviewPath(report), overview);
+    assert.equal(skillReportType(overview), undefined);
+    assert.equal(skillReportType(report.replace('?', '/?')), 'skillland');
+    const original = new URL(overview, 'https://checkskill.ai');
+    const direct = new URL(report, 'https://checkskill.ai');
+    assert.deepEqual(publicSkillInput(direct.pathname, direct.search), publicSkillInput(original.pathname, original.search));
+  }
+  assert.equal(skillReportType('/about/validation/skillland'), undefined);
 });

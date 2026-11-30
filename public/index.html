@@ -54,21 +54,24 @@
       <a id="sp-result-back" href="/">← New scan</a>
       <div class="sp-result-heading"><p id="sp-result-project"></p><h1 id="sp-result-title"></h1><p id="sp-result-revision"></p></div>
       <div id="sp-result-overview" class="sp-result-overview">
-        <section class="sp-audit-preview">
-          <span class="sp-preview-label">CheckSkill preview</span>
-          <h2>Security audit preview</h2>
-          <div class="sp-quick-audit sp-upcoming"><strong>Gen Agent Trust Hub</strong><span>Preview coming soon</span></div>
-          <div class="sp-quick-audit sp-upcoming"><strong>Socket</strong><span>Preview coming soon</span></div>
-          <a id="sp-snyk-link" class="sp-quick-audit" href="/"><strong>Snyk forecast</strong><span id="sp-snyk-summary"></span><span>View report →</span></a>
-        </section>
+        <div class="sp-result-previews">
+          <section class="sp-audit-preview">
+            <span class="sp-preview-label">CheckSkill preview</span>
+            <h2>Security audit preview</h2>
+            <div class="sp-quick-audit sp-upcoming"><strong>Gen Agent Trust Hub</strong><span>Preview coming soon</span></div>
+            <div class="sp-quick-audit sp-upcoming"><strong>Socket</strong><span>Preview coming soon</span></div>
+            <a id="sp-snyk-link" class="sp-quick-audit" href="/"><strong>Snyk forecast</strong><span id="sp-snyk-summary"></span><span>View report →</span></a>
+          </section>
+          <section class="sp-audit-preview sp-skillland-preview">
+            <h2>Skillland validation</h2>
+            <p>Checks the skill’s format, instructions, and supporting files.</p>
+            <a id="sp-skillland-link" class="sp-quick-audit" href="/"><strong>Skillland score</strong><span id="sp-skillland-summary" role="status"></span><span>View report →</span></a>
+          </section>
+        </div>
         <div class="sp-result-context">
           <section id="sp-result-install" hidden><h2>Installation</h2><pre><code id="sp-install-command"></code></pre><button type="button" class="sp-tool" id="sp-copy-command">Copy command</button></section>
           <section id="sp-result-description-section" hidden><h2>Summary</h2><p id="sp-result-description"></p></section>
           <section><h2>Source</h2><p id="sp-result-files"></p><a id="sp-result-source" href="/">View source ↗</a> <a id="sp-published-listing" href="/" hidden>Published listing ↗</a></section>
-          <details class="sp-scanner" id="sp-public-skillland">
-            <summary><span>Skillland validation</span><span class="sp-scan-status" role="status"></span></summary>
-            <div class="sp-scanner-body"></div>
-          </details>
         </div>
       </div>
       <section id="sp-full-report" class="sp-full-report" hidden>
@@ -77,6 +80,12 @@
           <a id="sp-published-snyk" href="/" hidden>Published Snyk audit ↗</a>
         </header>
         <div id="sp-report-findings"></div>
+      </section>
+      <section id="sp-skillland-report" class="sp-full-report" hidden>
+        <header class="sp-report-head">
+          <div><h2>Skillland validation</h2><p><span class="sp-scan-status" role="status"></span></p></div>
+        </header>
+        <div class="sp-skillland-findings"></div>
       </section>
     </section>
     <div id="sp-workspace" class="sp-workspace" hidden>
@@ -127,7 +136,7 @@
           </details>
           <details class="sp-scanner" id="sp-local-skillland">
             <summary><span>Skillland validation</span><span class="sp-scan-status" role="status">Awaiting input</span></summary>
-            <div class="sp-scanner-body"></div>
+            <div class="sp-scanner-body sp-skillland-findings"></div>
           </details>
         </div>
         <p id="sp-scan-note" class="sp-scan-note" hidden></p>

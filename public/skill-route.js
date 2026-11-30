@@ -1,18 +1,32 @@
 const skillName = /^[\w.-]+$/;
 const routePath = /^\/([a-z0-9-]{1,39})\/([a-z0-9_.-]{1,100})\/([\w.-]+)\/?$/i;
 const gistRoute = /^\/-\/gist\/([a-z0-9-]{1,39})\/([a-f0-9]{5,64})\/?$/i;
-const securitySuffix = '/security/snyk';
+const reportSuffix = /\/(?:security\/(snyk)|validation\/(skillland))\/?$/;
 
 export function skillOverviewPath(path) {
   const [pathname, search] = path.split('?');
-  const base = pathname.replace(/\/security\/snyk\/?$/, '');
+  const base = pathname.replace(reportSuffix, '');
   return base !== pathname && (routePath.test(base) || gistRoute.test(base)) ?
     base + (search === undefined ? '' : '?' + search) : path;
 }
 
-export function snykPreviewPath(path) {
+export function skillReportType(path) {
+  if (skillOverviewPath(path) === path) return undefined;
+  const match = reportSuffix.exec(path.split('?')[0]);
+  return match[1] ?? match[2];
+}
+
+function reportPath(path, suffix) {
   const [pathname, search] = skillOverviewPath(path).split('?');
-  return pathname.replace(/\/$/, '') + securitySuffix + (search === undefined ? '' : '?' + search);
+  return pathname.replace(/\/$/, '') + suffix + (search === undefined ? '' : '?' + search);
+}
+
+export function snykPreviewPath(path) {
+  return reportPath(path, '/security/snyk');
+}
+
+export function skilllandReportPath(path) {
+  return reportPath(path, '/validation/skillland');
 }
 
 export function publicSkillPath({ project, folder, ref, gist, gistFile }, defaultRef, skill) {
