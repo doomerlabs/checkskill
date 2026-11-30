@@ -42,6 +42,40 @@ test('scan returns the deterministic Snyk forecast for both input formats', asyn
   assert.deepEqual(clean.snykForecast, { issues: [], limited: false, possible: [], unmapped: [] });
 });
 
+test('Skillland validation accepts Markdown and returns fixes without echoing source', async () => {
+  const skill = '---\nname: unrelated-private-draft!\ndescription: Summarizes drafts.\n---\nSummarize the draft.';
+  const response = await post('validate', skill);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  const body = await response.text();
+  assert.ok(!body.includes('unrelated-private-draft'));
+  const { skillland } = JSON.parse(body);
+  assert.ok(skillland.score < 100);
+  assert.match(skillland.grade, /^[A-F]$/);
+  assert.ok(skillland.skipped.includes('broken-links'));
+  const finding = skillland.findings.find(({ ruleId }) => ruleId === 'name-format');
+  assert.equal(finding.line, 2);
+  assert.ok(finding.fix);
+  assert.deepEqual(await (await post('validate', JSON.stringify({ skill }), 'application/json')).json(), { skillland });
+});
+
+test('Skillland checks supporting files and handles missing manifests', async () => {
+  const validate = (files, folderName = 'demo') =>
+    post('validate', JSON.stringify({ files, folderName }), 'application/json');
+  const manifest = {
+    path: 'SKILL.md',
+    content: '---\nname: other\ndescription: Summarizes drafts.\n---\nRead [the guide](constructor) before summarizing.',
+  };
+  const guide = { path: 'constructor', content: 'Summarize the main points.' };
+  const codes = report => report.skillland.findings.map(({ ruleId }) => ruleId);
+  assert.ok(codes(await (await validate([manifest])).json()).includes('broken-links'));
+  const full = await (await validate([manifest, guide])).json();
+  assert.ok(!codes(full).includes('broken-links'));
+  assert.ok(codes(full).includes('name-matches-folder'));
+  assert.deepEqual(await (await validate([guide])).json(), { skillland: null });
+  assert.equal((await validate([manifest], '../demo')).status, 400);
+});
+
 test('successful scans record counts without storing skill content', async () => {
   const calls = [];
   const pending = [];
@@ -195,6 +229,13 @@ test('imports only the selected Markdown file from a public Gist', async t => {
   assert.deepEqual(data.files, [{ path: 'SKILL.md', content: manifest }]);
   assert.equal(data.source.gistFile, 'my-skill.md');
   assert.equal(data.source.commit, commit);
+  const validation = await post('validate', JSON.stringify({
+    githubUrl: `https://gist.github.com/example/deadbeef/${commit}#file-my-skill-md`,
+  }), 'application/json');
+  assert.equal(validation.status, 200);
+  const { skillland } = await validation.json();
+  assert.ok(skillland.skipped.includes('broken-links'));
+  assert.ok(skillland.findings.some(({ ruleId }) => ruleId === 'frontmatter-missing'));
 });
 
 test('rejects non-GitHub and ambiguous import inputs before fetching', async t => {

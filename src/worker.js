@@ -2,6 +2,7 @@ import { maxPackageBytes, maxPackageFiles, maxPathLength, maxSkillBytes, package
 import { publicSkillInput } from '../public/skill-route.js';
 import { scan, scanPackage } from './rules.js';
 import { snykReportFromFindings } from './snyk-report.js';
+import { skilllandReport } from './skillland-report.js';
 import { importGitHubSkill, listGitHubRefs } from './github.js';
 import { RequestError } from './request-error.js';
 import { createJsonTextCompactor } from './json-text.js';
@@ -18,7 +19,7 @@ const headers = {
   'X-Robots-Tag': 'noindex',
 };
 
-async function readInput(request, refsOnly) {
+async function readInput(request, refsOnly, validate) {
   const type = (request.headers.get('Content-Type') || '').split(';', 1)[0].trim().toLowerCase();
   const json = type === 'application/json';
   if (refsOnly && !json) throw new RequestError(415, 'Send JSON with a githubUrl string.');
@@ -66,6 +67,14 @@ async function readInput(request, refsOnly) {
   if (refsOnly) throw new RequestError(400, 'Provide githubUrl to list revisions.');
   if (json && text && Object.hasOwn(text, 'files')) {
     if (Object.hasOwn(text, 'skill')) throw new RequestError(400, 'Send either files or a skill string.');
+    if (validate) {
+      const { folderName } = text;
+      if (folderName !== undefined && (typeof folderName !== 'string' || !folderName ||
+          folderName.length > maxPathLength || /[/\\\p{Cc}\p{Cf}]/u.test(folderName))) {
+        throw new RequestError(400, 'Provide a valid folder name.');
+      }
+      return { files: readPackage(text.files), folderName };
+    }
     return readPackage(text.files);
   }
   if (json) text = text?.skill;
@@ -113,7 +122,7 @@ export default {
     }
 
     try {
-      if (!['/api/scan', '/api/refs'].includes(url.pathname)) {
+      if (!['/api/scan', '/api/refs', '/api/validate'].includes(url.pathname)) {
         throw new RequestError(404, 'API endpoint not found.');
       }
       if (request.method !== 'POST') {
@@ -122,12 +131,20 @@ export default {
       const origin = request.headers.get('Origin');
       if (origin && origin !== url.origin) throw new RequestError(403, 'This request must come from the same site.');
       const refsOnly = url.pathname === '/api/refs';
-      const skill = await readInput(request, refsOnly);
+      const validate = url.pathname === '/api/validate';
+      const skill = await readInput(request, refsOnly, validate);
       const githubAuthorization = env.GITHUB_IMPORT_OAUTH ? `Basic ${btoa(env.GITHUB_IMPORT_OAUTH)}` :
         env.GITHUB_IMPORT_TOKEN ? `Bearer ${env.GITHUB_IMPORT_TOKEN}` : undefined;
       if (refsOnly) return Response.json(await listGitHubRefs(skill.githubUrl, request.signal, githubAuthorization), { headers });
       const imported = typeof skill === 'object' && Object.hasOwn(skill, 'githubUrl') ?
         await importGitHubSkill(skill.githubUrl, request.signal, skill.ref, githubAuthorization) : undefined;
+      if (validate) {
+        const source = imported?.source;
+        const folderName = source ? source.folder.split('/').at(-1) || undefined : skill.folderName;
+        const files = imported ? readPackage(imported.files) : skill.files;
+        const input = source?.gist ? files[0].content : files ?? skill;
+        return Response.json({ skillland: skilllandReport(input, folderName) }, { headers });
+      }
       const input = imported ? readPackage(imported.files) : skill;
       const result = typeof input === 'string' ? scan(input) : scanPackage(input);
       const snykForecast = snykReportFromFindings(result);
