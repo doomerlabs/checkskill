@@ -1,5 +1,5 @@
 import { decodeShare, maxPackageBytes, maxPackageFiles, maxHighlightedSourceBytes, maxPathLength, maxSkillBytes, packageSizeLabel } from './shared.js';
-import { publicSkillInput, publicSkillPath, skillOverviewPath, snykPreviewPath } from './skill-route.js';
+import { publicSkillInput, publicSkillPath, skilllandReportPath, skillOverviewPath, skillReportType, snykPreviewPath } from './skill-route.js';
 
 const $ = id => document.getElementById(id);
 const editor = $('sp-editor');
@@ -18,7 +18,8 @@ const publicSubmit = $('sp-public-submit');
 const publicStatus = $('sp-public-status');
 const scanDialog = $('sp-scan-dialog');
 const publicResult = $('sp-public-result');
-const report = $('sp-full-report');
+const snykReport = $('sp-full-report');
+const skilllandReport = $('sp-skillland-report');
 const workspace = $('sp-workspace');
 const githubDialog = $('sp-github-dialog');
 const githubUrl = $('sp-github-url');
@@ -248,16 +249,12 @@ function panelStatus(panel, label, tone = 'neutral') {
   badge.dataset.tone = tone;
 }
 
-function renderSkillland(panel, report) {
-  const body = panel.querySelector('.sp-scanner-body');
-  body.replaceChildren();
+function renderSkillland(body, report) {
   if (report === null) {
-    panelStatus(panel, 'Missing SKILL.md');
     body.append(element('p', 'sp-audit-note', 'Skillland needs a SKILL.md at the root of the folder.'));
     return;
   }
 
-  panelStatus(panel, `${report.grade} · ${report.score}/100`);
   body.append(element('p', 'sp-audit-note', 'Grade for the supplied text under Skillland’s rules.'));
   if (report.skipped.length) body.append(element('p', 'sp-audit-note', 'Some checks require the skill folder.'));
   if (report.blocked.length) body.append(element('p', 'sp-audit-note', 'Some checks require valid YAML frontmatter.'));
@@ -284,18 +281,25 @@ function renderSkillland(panel, report) {
   body.append(list);
 }
 
-async function checkWithSkillland(panel, input) {
-  panelStatus(panel, 'Checking…');
-  panel.querySelector('.sp-scanner-body').replaceChildren();
+async function checkWithSkillland(panel, input, summary) {
+  const body = panel.querySelector('.sp-skillland-findings');
+  const setStatus = label => {
+    panelStatus(panel, label);
+    if (summary) summary.textContent = label;
+  };
+  setStatus('Checking…');
+  body.replaceChildren();
   const controller = new AbortController();
   skilllandRequest = controller;
   try {
     const { skillland } = await api('validate', input, controller);
-    if (!controller.signal.aborted) renderSkillland(panel, skillland);
+    if (controller.signal.aborted) return;
+    renderSkillland(body, skillland);
+    setStatus(skillland === null ? 'Missing SKILL.md' : `${skillland.grade} · ${skillland.score}/100`);
   } catch (error) {
     if (controller.signal.aborted) return;
-    panelStatus(panel, error.name === 'TimeoutError' ? 'Validation timed out' : 'Validation failed');
-    panel.querySelector('.sp-scanner-body').append(
+    setStatus(error.name === 'TimeoutError' ? 'Validation timed out' : 'Validation failed');
+    body.append(
       element('p', 'sp-audit-note', error.name === 'Error' ? error.message : 'Could not validate this skill.'));
   }
 }
@@ -783,11 +787,9 @@ function showImportedSkill(data) {
   const slug = base.split('?')[0].split('/').at(-1);
   const title = data.source.gistFile ?? (folder.split('/').at(-1) || slug);
   const manifest = data.files.find(file => file.path === 'SKILL.md')?.content ?? '';
-  const skilllandPanel = $('sp-public-skillland');
-  skilllandPanel.open = false;
-  checkWithSkillland(skilllandPanel, data.source.gist ? manifest : {
+  checkWithSkillland(skilllandReport, data.source.gist ? manifest : {
     files: data.files, folderName: folder.split('/').at(-1) || undefined,
-  });
+  }, $('sp-skillland-summary'));
   const frontmatter = manifest.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1] ?? '';
   const heading = manifest.match(/^#\s+([^\n]+)$/m)?.[1]?.trim();
   const description = frontmatter.match(/^description:\s*([^\r\n]+)$/m)?.[1]?.trim().replace(/^(['"])(.*)\1$/, '$2');
@@ -814,6 +816,7 @@ function showImportedSkill(data) {
   }
   $('sp-snyk-link').href = snykPreviewPath(base);
   $('sp-snyk-summary').textContent = data.snykForecast ? snykForecastStatus(data.snykForecast).label : 'Forecast unavailable';
+  $('sp-skillland-link').href = skilllandReportPath(base);
   showPage();
 }
 
@@ -824,7 +827,7 @@ function showPage() {
   const agentSkill = path === '/agent-skill';
   const guide = terminal || agentSkill;
   const loaded = Boolean(importedPath && importedPath === skillOverviewPath(currentRoute));
-  const showReport = loaded && currentRoute !== importedPath;
+  const reportType = loaded && skillReportType(currentRoute);
   const routePendingOrFailed = routeLoading || Boolean(routeLoadError);
   $('sp-route-state').hidden = !routePendingOrFailed;
   $('sp-route-title').textContent = routeLoadError ? 'Couldn’t load this skill' : 'Loading skill forecast…';
@@ -838,13 +841,15 @@ function showPage() {
   $('terminal').hidden = !terminal;
   $('agent-skill').hidden = !agentSkill;
   publicResult.hidden = !loaded;
-  report.hidden = !showReport;
-  $('sp-result-overview').hidden = showReport;
+  snykReport.hidden = reportType !== 'snyk';
+  skilllandReport.hidden = reportType !== 'skillland';
+  $('sp-result-overview').hidden = Boolean(reportType);
   workspace.hidden = about || guide || loaded || routePendingOrFailed || !localMode;
   const back = $('sp-result-back');
-  back.href = showReport ? importedPath : '/';
-  back.textContent = showReport ? '← Skill overview' : '← New scan';
-  document.title = loaded ? `${$('sp-result-title').textContent}${showReport ? ' · Snyk forecast' : ''} · CheckSkill`
+  back.href = reportType ? importedPath : '/';
+  back.textContent = reportType ? '← Skill overview' : '← New scan';
+  const reportTitle = reportType === 'skillland' ? ' · Skillland validation' : reportType === 'snyk' ? ' · Snyk forecast' : '';
+  document.title = loaded ? `${$('sp-result-title').textContent}${reportTitle} · CheckSkill`
     : about ? 'How it works · CheckSkill'
       : terminal ? 'Terminal · CheckSkill'
         : agentSkill ? 'Agent skill · CheckSkill' : 'CheckSkill · Preflight for agent skills';
@@ -871,14 +876,15 @@ $('sp-local-mode').addEventListener('click', () => {
   editor.focus();
 });
 $('sp-route-retry').addEventListener('click', () => location.reload());
-for (const id of ['sp-result-back', 'sp-snyk-link']) {
+for (const id of ['sp-result-back', 'sp-snyk-link', 'sp-skillland-link']) {
   $(id).addEventListener('click', event => {
     const link = event.currentTarget;
     if (link.pathname === '/' || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+    const previousReport = skillReportType(currentRoute);
     navigateTo(link.pathname + link.search);
     showPage();
-    (report.hidden ? $('sp-snyk-link') : $('sp-result-back')).focus();
+    $(previousReport ? `sp-${previousReport}-link` : 'sp-result-back').focus();
   });
 }
 $('sp-copy-command').addEventListener('click', async event => {

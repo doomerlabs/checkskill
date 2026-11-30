@@ -169,8 +169,14 @@ html:not(.sp-route-start) #checkskill:has(#sp-intro:not([hidden]) #sp-public-for
 #checkskill .sp-result-heading p { margin: 0; color: var(--sp-soft); font: .84rem/1.55 var(--sp-code-face); overflow-wrap: anywhere; }
 #checkskill .sp-result-heading h1 { margin: .35rem 0; overflow-wrap: anywhere; }
 #checkskill .sp-result-overview { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.25fr); gap: clamp(1rem, 3vw, 2.25rem); align-items: start; }
-#checkskill .sp-audit-preview { grid-column: 2; grid-row: 1; padding: clamp(.9rem, 2vw, 1.5rem); border: 1px solid #5b9971; border-radius: var(--sp-radius); background: #18231c; }
+#checkskill .sp-result-previews { grid-column: 2; grid-row: 1; display: grid; gap: 1rem; grid-auto-rows: 1fr; }
+#checkskill .sp-audit-preview { padding: clamp(.9rem, 2vw, 1.5rem); border: 1px solid #5b9971; border-radius: var(--sp-radius); background: #18231c; }
 #checkskill .sp-audit-preview h2, #checkskill .sp-full-report h2 { font-size: clamp(1.3rem, 3vw, 1.85rem); margin: .55rem 0 1rem; }
+#checkskill .sp-skillland-preview { display: flex; flex-direction: column; }
+#checkskill .sp-skillland-preview p { margin: 0 0 1rem; color: var(--sp-soft); }
+#checkskill .sp-skillland-preview .sp-quick-audit { margin-top: auto; }
+#checkskill .sp-full-report .sp-skillland-findings > p,
+#checkskill .sp-full-report .sp-skillland-findings .sp-audit-issues { padding-inline: 0; }
 #checkskill .sp-preview-label { display: inline-block; padding: .2rem .4rem; border: 1px solid #5b9971; border-radius: .28rem; color: var(--sp-accent); font: .72rem/1.45 var(--sp-code-face); text-transform: uppercase; }
 #checkskill .sp-quick-audit { display: block; margin-top: .55rem; padding: .75rem; border: 1px solid var(--sp-border); border-radius: .55rem; background: var(--sp-surface); }
 #checkskill .sp-quick-audit summary { cursor: pointer; }
@@ -200,7 +206,7 @@ html:not(.sp-route-start) #checkskill:has(#sp-intro:not([hidden]) #sp-public-for
 #checkskill .sp-method section { margin-top: 1.4rem; }
 @media (max-width: 720px) {
   #checkskill .sp-result-overview { grid-template-columns: minmax(0, 1fr); }
-  #checkskill .sp-result-context, #checkskill .sp-audit-preview { grid-column: 1; grid-row: auto; }
+  #checkskill .sp-result-context, #checkskill .sp-result-previews { grid-column: 1; grid-row: auto; }
 }
 #checkskill .sp-findings { scroll-margin-block-start: 1rem; }
 #checkskill .sp-upload-group { display: inline-flex; position: relative; z-index: 2; }
